@@ -1,6 +1,8 @@
 #include "life.hpp"
 #include "senses.inl"
 #include "episodes.inl"
+#include "outings.inl"
+#include "mouse.inl"
 #include "social.inl"
 #include "fetch.inl"
 namespace pups {
@@ -73,12 +75,13 @@ void World::putDown(){
 }
 void World::play(Routine mode,int who,bool manual){
     if(grip>=0)putDown();
-    invitation={};
+    invitation={};hand={};
     routine=mode;
     left=dogs[0].x<=dogs[1].x?0:1;
     leader=who>=0?who:random.pick(2);
     stage=0;age=time=duration=0;
-    mind.began(mode);
+    mind.began(mode,frequency);
+    echo=false;
     float mid=(dogs[0].x+dogs[1].x)*.5f;
     anchor=safe(mid,3.44f);
     lane=ground((dogs[0].y+dogs[1].y)*.5f);
@@ -114,6 +117,12 @@ void World::play(Routine mode,int who,bool manual){
         lane=ground(dogs[leader].y);
         if(!roaming)lane=max(lane,floor-.74f);
         if(w<10.f)dir=(dogs[leader].x<w*.5f)?1.f:-1.f;
+    }
+    if(hasPlace(mode)){
+        const float pad=min(w*.5f,placeWidth*.5f+.018f);
+        anchor=std::clamp(mid,pad,w-pad);
+        lane=std::clamp(lane,min(placeTop+.01f,h-.56f),h-.56f);
+        duration=outings[placeIndex(mode)].seconds;
     }
     if(mode==Routine::Walk)stroll();
     if(mode==Routine::Eat||mode==Routine::Drink||mode==Routine::Feast){
@@ -307,6 +316,10 @@ void World::plan(Plan (&g)[2],float dt){
     case Routine::Butterfly:case Routine::Flower:case Routine::HighFive:
     case Routine::Care:case Routine::Quiet:case Routine::Yawn:case Routine::Rise:
         episode(g,dt);break;
+    case Routine::Garden:case Routine::Rain:case Routine::Snow:
+    case Routine::Cinema:case Routine::Stars:case Routine::Train:
+        outing(g,dt);break;
+    case Routine::Mouse:mousePlan(g,dt);break;
     case Routine::Invite:interact(g,dt);break;
     case Routine::Count:break;
     case Routine::Welcome:
@@ -791,6 +804,7 @@ void World::move(int i,const Plan& plan,float dt){
     damp(m.beckon,p.beckon*free,17.f);
     if(lastAsk>.138f&&fabsf(m.beckon)<=.138f&&routine==Routine::Invite)
         sounds.paw(i,d.x/w,.159f);
+    damp(m.brace,p.brace*free,15.f);damp(m.shakePaw,p.shakePaw*free,13.f);
     damp(m.offer,p.offer*free);damp(m.high,p.high);damp(m.reachOut,p.reachOut);
     damp(m.groom,p.groom*free);damp(m.dig,p.dig*free);damp(m.eat,p.eat*free,13.f);
     damp(m.chew,p.chew,24.f);damp(m.swallow,p.swallow,17.f);
@@ -940,9 +954,11 @@ void World::stepTime(float dt){
         if(routine==Routine::Roam && dogs[0].wait<=0&&dogs[1].wait<=0)gap=min(gap,2.49f);
         if(routine==Routine::Trick)gap=min(gap,3.27f);
         if(routine==Routine::Care)gap=2.31f;
+        if(hasPlace(routine))gap=outings[placeIndex(routine)].gap-.15f;
         if(routine==Routine::HighFive||routine==Routine::Flower)gap=1.986f;
         if(routine==Routine::Butterfly||routine==Routine::Rise||routine==Routine::Yawn)gap=2.45f;
         if(routine==Routine::Drink||routine==Routine::Feast||routine==Routine::Eat)gap=2.82f;
+        if(playing())gap=min(gap,playing(MouseGame::Follow)?2.98f:2.61f);
         if(routine==Routine::Greet)gap=min(gap,span());
         if(routine==Routine::Fetch&&stage>=3)gap=min(gap,3.4f);
         gap=min(gap,w-2.92f)*(1-step(1.48f,2.59f,sep));
@@ -955,7 +971,7 @@ void World::stepTime(float dt){
     }
     for(int i=0;i<2;i++)plant(i,dt);
     live(dt);
-    if(age>max(84.f,duration+24.f)&&grip<0)play(Routine::Roam,-1,false);
+    if(!playing()&&age>max(84.f,duration+24.f)&&grip<0)play(Routine::Roam,-1,false);
 }
 void World::tick(float dt){
     sounds.begin();

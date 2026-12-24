@@ -33,6 +33,7 @@ struct Storage {
         prefs.volume=std::clamp(read(L"Volume",1),1,3);
         prefs.muted=read(L"Muted",0)!=0;
         prefs.natural=read(L"NaturalSounds",0)==1;
+        prefs.frequency=std::clamp(read(L"Scenes",1),0,2);
         prefs.roam=read(L"Roaming",0)!=0;
         prefs.effects=read(L"Effects",1)!=0;prefs.economy=read(L"Eco",0)!=0;
         for(int i=0;i<2;i++){
@@ -64,6 +65,7 @@ struct Storage {
         write(L"Size",prefs.size);write(L"Energy",prefs.energy);
         write(L"Volume",prefs.volume);write(L"Muted",prefs.muted);
         write(L"NaturalSounds",prefs.natural);
+        write(L"Scenes",prefs.frequency);
         write(L"Roaming",prefs.roam);write(L"Effects",prefs.effects);write(L"Eco",prefs.economy);
         for(int i=0;i<2;i++){
             write(i?L"RHead":L"MHead",prefs.outfit[i][0]);

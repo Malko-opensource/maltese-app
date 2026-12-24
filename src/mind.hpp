@@ -6,7 +6,12 @@ namespace pups {
 // One shared scene at a time. Each dog still has its own targets, expression,
 // gait phase, sensations, social response and ordinary (unpaired) idles.
 enum class Routine {Welcome,Roam,Dash,Fetch,Nuzzle,Nap,Snooze,Greet,Trick,
-    Eat,Feast,Drink,Walk,Butterfly,Flower,HighFive,Care,Quiet,Yawn,Carried,Rise,Invite,Count};
+    Eat,Feast,Drink,Walk,Butterfly,Flower,HighFive,Care,Quiet,Yawn,Carried,Rise,Invite,
+    Garden,Rain,Snow,Cinema,Stars,Train,Mouse,Count};
+constexpr int placeCount=int(Routine::Train)-int(Routine::Garden)+1;
+constexpr int placeIndex(Routine r){return int(r)-int(Routine::Garden);}
+constexpr bool hasPlace(Routine r){return placeIndex(r)>=0&&placeIndex(r)<placeCount;}
+constexpr Routine inPlace(int n){return Routine(int(Routine::Garden)+n);}
 constexpr int countRoutines=int(Routine::Count);
 constexpr int countNeeds=9;
 struct Needs {
@@ -55,7 +60,8 @@ struct Mind {
     float bond=63;
     float cooldown[countRoutines]{};
     float repeatPet[2]{};
-    Forecast forecast(int energy)const{
+    float intermission=0;
+    Forecast forecast(int energy,int frequency=1)const{
         Forecast f;
         const Needs& a=dog[0];const Needs& b=dog[1];
         auto add=[&](Routine r,int actor,float value){
@@ -68,9 +74,14 @@ struct Mind {
         if(!f.count)f.add(Routine::Roam,-1,1.f);
         return f;
     }
-    void began(Routine r){
+    void began(Routine r,int frequency=1){
+        if(hasPlace(r)){
+            intermission=frequency==2?28.f:78.f;
+            cooldown[int(r)]=frequency==2?150.f:294.f;
+            return;
+        }
         switch(r){
-        case Routine::Welcome:case Routine::Roam:case Routine::Carried:case Routine::Rise:return;
+        case Routine::Welcome:case Routine::Roam:case Routine::Carried:case Routine::Rise:case Routine::Mouse:return;
         case Routine::Invite:cooldown[int(r)]=25.f;break;
         case Routine::Eat:case Routine::Drink:case Routine::Feast:
             cooldown[int(r)]=18;break;

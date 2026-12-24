@@ -3,7 +3,9 @@
 #include "../src/graphics.hpp"
 #include "playmates.hpp"
 #include "track.hpp"
+#include "pointer_demo.hpp"
 #include "../src/props.hpp"
+#include "../src/scenery.hpp"
 #include <io.h>
 #include <fcntl.h>
 #include <cstdlib>
@@ -90,27 +92,145 @@ struct Movie {
     Model model;
     std::unique_ptr<Graphics> gpu;
     Image pic;
+    Scenery scenery;
     Movie(){
         auto data=resource(101);model.read(data.data,data.size);
         gpu=std::make_unique<Graphics>(model);
     }
-    void stamp(Image& img,World& w,float u,float focus,float floor){
+    void stamp(Image& img,World& w,float u,float focus,float floor,PointerDemo* mouse=nullptr){
         int front=w.dogs[0].y>=w.dogs[1].y?0:1;
         float x=.5f*W-u*focus;
+        Pose solved[]={solve(model,w.dogs[0].m),solve(model,w.dogs[1].m)};
         Vec mouth[2]{};
+        Landmarks marks;
+        for(int i=0;i<2;i++)marks.update(w,i,solved[i]);
+        bool visible=scenery.draw(w,marks,u);
+        auto insert=[&](Image& layer){
+            int opacity=int(scenery.opacity*256);
+            if(opacity<256)for(auto& p:layer.pixels){
+                auto lo=(((p&0x00ff00ff)*opacity+0x800080)>>8)&0x00ff00ff;
+                auto hi=(((p>>8&0x00ff00ff)*opacity+0x800080)>>8)&0x00ff00ff;
+                p=lo|(hi<<8);
+            }
+            img.over(layer,int(lroundf(x+w.anchor*u-.5f*layer.w)),int(lroundf(floor+(w.lane-w.floor-placeTop)*u)));
+        };
+        if(visible)insert(scenery.back);
         for(int id:{1-front,front}){
             const auto& d=w.dogs[id];
             Frame f=Frame::pup(u*dogScale(id));
-            auto rig=solve(model,d.m);
+            const auto& rig=solved[id];
             mouth[id]=rig.ball;
-            gpu->draw(pic,f,d.m,rig,w.toy.visible);
+            gpu->draw(pic,f,d.m,rig,true);
             img.over(pic,int(lroundf(x+d.x*u-f.ox)),int(lroundf(floor+(d.y-d.height-w.floor)*u-f.oy)));
+        }
+        if(visible)insert(scenery.front);
+        if(mouse){
+            auto& art=mouse->art;
+            art.draw(w,marks,u);
+            int ox=int(lroundf(x)),oy=int(lroundf(floor-w.floor*u));
+            if(art.shown)img.over(art.detail,ox+art.x,oy+art.y);
+            if(art.canGrab)img.over(art.handle,ox+art.hx,oy+art.hy);
         }
         auto prop=presentedToy(w,mouth);
         if(prop.visible){
             auto f=Frame::toy(u,prop.h,prop.mesh);
             gpu->toy(pic,f,prop.h,prop.rotation,prop.size,prop.mesh,prop.flaps);
             img.over(pic,int(lroundf(x+prop.x*u-f.ox)),int(lroundf(floor+(prop.y-w.floor)*u-f.oy)));
+        }
+    }
+    static Image setting(int j,int width,int height){
+        constexpr uint32_t sky[]={0xb8e2f5,0x9fc7e7,0x9bbddd,0x592545,0x252653,0x88cac1};
+        constexpr uint32_t ground[]={0xffeed5,0xdef7ee,0xeaf4ff,0xf8bd88,0xc7bceb,0xffe5b6};
+        Image matte(width,height);
+        for(int y=0;y<height;y++){
+            auto tint=color(sky[j],ground[j],step(-.02f,1.25f,float(y)/height));
+            for(int x=0;x<width;x++){
+                float light=sat(1.f-3.14f*sq(float(x)/width-.5f)-2.36f*sq(float(y)/height-.455f));
+                matte.at(x,y)=color(tint,0xfff8eb,.31f*sq(light));
+            }
+        }
+        return matte;
+    }
+    void album(){
+        constexpr int width=540,height=338;
+        Image page(width*3,height*2),scene;
+        for(int j=0;j<placeCount;j++){
+            auto tile=setting(j,width,height);
+            Scenery::still(scene,*gpu,model,j,66.f);
+            tile.over(scene,(width-scene.w)/2,(height-scene.h)/2);
+            page.over(tile,(j%3)*width,(j/3)*height);
+        }
+        page.png(L"preview/scenes.png");
+    }
+    void mouseMovie(int probe){
+        int number=0;
+        Image frame,last;
+        for(int k=0;k<6;k++){
+            int count=std::array<int,6>{209,190,139,156,156,219}[k];
+            if(probe>=number+count){number+=count;continue;}
+            PointerDemo mouse;
+            Meadow backdrop(k==1||k==3||k==5);
+            mouse.caption(backdrop,k);
+            World w(97+k*31);
+            w.place(12.f,7.f,true);
+            float gap=k==1?4.17f:k==0?3.22f:3.26f;
+            for(int i=0;i<2;i++){
+                w.dogs[i].x=(k==0?4.1f:6.f)+(i-.5f)*gap;
+                w.dogs[i].y=w.floor-.13f;
+            }
+            if(k==0){w.worn[0][1]=1;w.worn[1][1]=2;}
+            if(k==3){w.worn[0][0]=2;w.worn[1][1]=3;}
+            int actor=std::array<int,6>{1,1,0,0,1,1}[k];
+            w.mouseGame(MouseGame(k),actor);
+            float u=k==0?109.f:k==1?142.f:151.f,ground=623.f;
+            bool ate=false;
+            for(int n=0;n<count;n++,number++){
+                mouse.input(w,k,n);
+                w.tick(1/30.f);
+                ate|=w.hand.eaten;
+                if(probe<0)audio.append(w.sounds,n,count);
+                frame=backdrop;
+                stamp(frame,w,u,6.f,ground,&mouse);
+                if(probe>=0&&number!=probe)continue;
+                mouse.cursor(frame,w,W*.5f+u*(w.mouseX-6.f),ground+u*(w.mouseY-w.floor),n/30.f,k);
+                if(!last.pixels.empty()&&n<10){
+                    float a=step(0,10,float(n));
+                    for(int j=0;j<W*H;j++)frame.pixels[j]=color(last.pixels[j],frame.pixels[j],a);
+                }
+                if(probe>=0){frame.png(L"build/frame.png");return;}
+                if(fwrite(frame.pixels.data(),4,W*H,stdout)!=W*H)throw std::runtime_error("Encoder stopped");
+                if(n==count-1)last=frame;
+            }
+            if(k>=2&&!ate)throw std::runtime_error("No reward in demo");
+        }
+    }
+    void outingsMovie(int probe){
+        int number=0;
+        Image shot,last;
+        for(int j=0;j<placeCount;j++){
+            auto bg=setting(j,W,H);
+            World w(2913+j*37);
+            w.place(12.f,7.f,true);
+            for(int i=0;i<2;i++){
+                w.dogs[i].x=6.f+(i-.5f)*outings[j].gap;
+                w.dogs[i].y=w.floor-.28f;
+            }
+            w.play(inPlace(j),j%2);
+            int count=int(ceilf(w.duration*30))+1;
+            for(int n=0;n<count;n++,number++){
+                w.tick(1/30.f);
+                if(probe>=0&&number!=probe)continue;
+                if(probe<0)audio.append(w.sounds,n,count);
+                shot=bg;
+                stamp(shot,w,143.f,6.f,642.f);
+                if(!last.pixels.empty()&&n<13){
+                    float a=step(0,13,float(n));
+                    for(int k=0;k<W*H;k++)shot.pixels[k]=color(last.pixels[k],shot.pixels[k],a);
+                }
+                if(probe>=0){shot.png(L"build/frame.png");return;}
+                if(fwrite(shot.pixels.data(),4,W*H,stdout)!=W*H)throw std::runtime_error("Encoder stopped");
+                if(n==count-1)last=shot;
+            }
         }
     }
     void stories(int probe){
@@ -240,6 +360,8 @@ struct Movie {
     }
     void shoot(const std::string& name,int probe){
         if(name=="sounds"||name=="natural"){soundStudy(probe,name=="natural");return;}
+        if(name=="mouse"){mouseMovie(probe);return;}
+        if(name=="places"){outingsMovie(probe);return;}
         if(name=="playmates"){playmates(probe);return;}
         if(name=="together"){stories(probe);return;}
         bool rise=name=="rise";
@@ -275,12 +397,18 @@ struct Movie {
 int main(int argc,char**argv){
     _setmode(_fileno(stdout),_O_BINARY);
     CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+    Gdiplus::GdiplusStartupInput startup;
+    ULONG_PTR token{};
     try{
+        if(Gdiplus::GdiplusStartup(&token,&startup,nullptr)!=Gdiplus::Ok)throw std::runtime_error("GDI+");
         Movie movie;
         std::string name=argc>1?argv[1]:"intro";
         int probe=argc>2?atoi(argv[2]):-1;
-        movie.shoot(name,probe);
-        if(probe<0)movie.audio.save(name);
+        if(name=="album")movie.album();
+        else{
+            movie.shoot(name,probe);
+            if(probe<0)movie.audio.save(name);
+        }
     }catch(const std::exception& e){fprintf(stderr,"%s\n",e.what());return 1;}
-    CoUninitialize();
+    Gdiplus::GdiplusShutdown(token);CoUninitialize();
 }

@@ -1,4 +1,5 @@
 #include "panel.hpp"
+#include "scenery.hpp"
 #include <gdiplus.h>
 namespace pups {
 namespace gd=Gdiplus;
@@ -22,6 +23,46 @@ void Panel::thumbnails(Graphics& gpu,const Model& model,const Preferences& prefs
         m.hat=m.headwear==1;m.blush=.45f;
         Frame f=Frame::pup(93.f);
         gpu.draw(art[j],f,m,solve(model,m));
+    }
+    if(tab==MouseTab&&!tricks[choosing][0].w){
+        // Portraits use the same skeleton, face and toys as the desktop.
+        MouseArt play;
+        for(int k=0;k<6;k++){
+            int i=choosing;
+            World w(5103);
+            w.place(14,7,true);
+            w.dogs[i].x=5.f;w.dogs[1-i].x=9.25f;
+            w.point(6.f,4.96f);
+            w.mouseGame(MouseGame(k),i);
+            if(k>=4)w.mouseTap(i);
+            float peak=std::array<float,6>{.54f,1.43f,.93f,1.31f,1.024f,1.59f}[k];
+            for(int j=0;j<int(peak*60);j++)w.tick(1/60.f);
+            auto& d=w.dogs[i];
+            float u=k==1?36.5f:k==5?38.f:k==0?44.f:48.f;
+            int side=151;
+            Image& icon=tricks[i][k];
+            icon.reset(side,side);icon.clear();
+            if(k==0){
+                d.m.yaw=.83f;d.m.look=-.387f;d.m.pitch=-.19f;
+                d.m.stepWeight=1;d.m.stride=.22f;d.m.speed=3;
+            }
+            auto pose=solve(model,d.m);
+            Frame f=Frame::pup(u*dogScale(i));
+            Image p;gpu.draw(p,f,d.m,pose,true);
+            int x=int(lroundf(side*.5f-(k==1?.734f:k==0?.367f:k==2?.158f:k==5?.159f:0.f)*u-u*d.x));
+            int y=int(lroundf((k==5?109.f:k==1?121.f:134.f)-u*(d.y-d.height)));
+            icon.over(p,x+int(lroundf(d.x*u-f.ox)),y+int(lroundf((d.y-d.height)*u-f.oy)));
+            if(k==1||k==2){
+                Landmarks marks;marks.update(w,i,pose);
+                if(k==2)w.point(d.x+1.01f,d.y-1.295f);
+                play.draw(w,marks,u);
+                if(play.shown)icon.over(play.detail,x+play.x,y+play.y);
+                if(play.canGrab)icon.over(play.handle,x+play.hx,y+play.hy);
+            }
+        }
+    }
+    if(tab==ScenesTab&&!scenes[placeCount-1].w){
+        for(int k=0;k<placeCount;k++)Scenery::still(scenes[k],gpu,model,k,32.f);
     }
     if(tab==ClosetTab&&samples[choosing][0].w==0){
         for(int k=0;k<10;k++){
@@ -218,15 +259,15 @@ void Panel::draw(const Preferences& settings,bool paused,bool hidden){
     bool overX=add(Close,355,19,32,32);
     a.circle(371,35,12,0xfffdf7,overX?255:198);
     a.line(367,31,375,39,ink,1.88f);a.line(367,39,375,31,ink,1.88f);
-    const wchar_t* tabs[]={L"꾸미기",L"놀아 주기",L"설정"};
+    const wchar_t* tabs[]={L"꾸미기",L"놀아 주기",L"마우스",L"장면",L"설정"};
     a.line(26,181,384,181,0xebe6dc,1);
-    for(int i=0;i<3;i++){
+    for(int i=0;i<5;i++){
         Command cmd=Command(ClosetTab+i);
-        int x=25+120*i;bool active=tab==cmd;
-        bool over=add(cmd,x,139,120,43);
-        if(over&&!active)a.pill(x+6,144,108,31,12,0xf3f1ea);
-        a.word(tabs[i],x,138,120,43,14.4f,active?accent:soft,active||over,true);
-        if(active)a.pill(x+29,179,62,3.4f,1.7f,0x34836e);
+        int x=25+72*i;bool active=tab==cmd;
+        bool over=add(cmd,x,139,72,43);
+        if(over&&!active)a.pill(x+1,144,70,31,12,0xf3f1ea);
+        a.word(tabs[i],x,138,72,43,13.25f,active?accent:soft,active||over,true);
+        if(active)a.pill(x+12,179,48,3.4f,1.7f,0x34836e);
     }
     if(tab==PlayTab){
         constexpr Command inputs[]={Feed,Water,Fetch,Walk,Greet,Rise};
@@ -240,7 +281,62 @@ void Panel::draw(const Preferences& settings,bool paused,bool hidden){
             a.icon(cmd,x+37,y+41.f+shift,over);
             a.word(labels[j],x+62,y,101,83,14.6f,over?accent:ink,true,true);
         }
-        a.word(L"살짝 클릭해 쓰다듬거나 두 번 눌러 놀아 주세요",28,486,354,34,12.5f,soft,false,true);
+        wordChip(GoToMouse,L"마우스로 놀기   ·   터그, 간식, 개인기  ›",29,486,352,36,true);
+    }else if(tab==MouseTab){
+        wordChip(Maltese,L"몰티즈",29,192,173,34,choosing==0);
+        wordChip(Retriever,L"리트리버",208,192,173,34,choosing==1);
+        const wchar_t* title[]={L"둘이 따라와",L"터그 놀이",L"간식 주기",L"손!",L"앉아!",L"빵야!"};
+        const wchar_t* info[]={L"커서를 움직여요",L"고리를 당겨요",L"코에 가져가요",L"앞발을 클릭해요",L"강아지를 클릭해요",L"강아지를 클릭해요"};
+        constexpr int colors[]={0xe5f3ef,0xffecdb,0xffefce,0xffe6e8,0xe8effc,0xefeafb};
+        for(int j=0;j<6;j++){
+            int x=29+180*(j%2),y=235+83*(j/2);
+            Command cmd=Command(MouseFollow+j);
+            bool over=!settings.pass&&add(cmd,x,y,172,75);
+            a.pill(x,y,172,75,14,colors[j]);
+            if(over)a.edge(x+1,y+1,170,73,13,accent,1.42f);
+            auto& p=tricks[choosing][j];
+            if(p.w){
+                gd::Bitmap pic(p.w,p.h,p.w*4,PixelFormat32bppPARGB,(BYTE*)p.pixels.data());
+                float offset=down==cmd?2.f:over?-2.f:0.f;
+                g.DrawImage(&pic,Rect(x+1,y+3+offset,68,68));
+                if(j==0){
+                    gd::GraphicsPath pointer;
+                    pointer.AddLine(x+49,y+11,x+52,y+27);
+                    pointer.AddLine(x+52,y+27,x+56,y+22);
+                    pointer.AddLine(x+56,y+22,x+63,y+21);
+                    pointer.CloseFigure();a.path(pointer,0xffffff,stroke,1.52f);
+                }
+            }
+            a.word(title[j],x+67,y+11,102,30,14.4f,over?accent:ink,true);
+            a.word(info[j],x+67+(j==1?1:0),y+38,103,24,11.52f,0x644f47);
+            if(settings.pass)a.pill(x,y,172,75,14,0xfffdf8,119);
+        }
+        if(settings.pass)wordChip(Pass,L"클릭 통과 끄고 놀기",29,488,352,35,true);
+        else a.word(L"개인기에 성공하면 하트 간식을 받아요",28,488,354,35,12.4f,soft,false,true);
+    }else if(tab==ScenesTab){
+        static_assert(ToTrain-ToGarden+1==placeCount);
+        constexpr const wchar_t* names[]={L"꽃잎이 간질간질",L"우산 하나로",L"눈강아지 만들기",
+                                         L"팝콘 영화관",L"별똥별에 소원",L"꾸벅꾸벅 기차"};
+        constexpr int skyColors[]={0xe4f3ed,0xe0f0fa,0xe3edff,0xffe7dc,0xece8fd,0xffefcf};
+        for(int j=0;j<placeCount;j++){
+            int x=29+180*(j%2),y=192+96*(j/2);
+            auto cmd=Command(ToGarden+j);
+            bool over=add(cmd,x,y,172,89);
+            a.pill(x,y,172,89,13,skyColors[j]);
+            if(over)a.edge(x+1,y+1,170,87,12,accent,1.5f);
+            auto& p=scenes[j];
+            if(p.w){
+                gd::Bitmap pic(p.w,p.h,p.w*4,PixelFormat32bppPARGB,(BYTE*)p.pixels.data());
+                float offset=down==cmd?2.f:over?-1.5f:0;
+                g.DrawImage(&pic,Rect(x+36,y+4+offset,100,60));
+            }
+            a.word(names[j],x+3,y+63,166,23,12.6f,over?accent:ink,true,true);
+        }
+        a.word(L"자동 등장",33,486,89,36,13.6f,ink,true);
+        for(int i=0;i<3;i++){
+            const wchar_t* modes[]={L"직접만",L"가끔",L"자주"};
+            wordChip(Command(ManualOnly+i),modes[i],124+87*i,487,81,34,settings.frequency==i);
+        }
     }else if(tab==ClosetTab){
         wordChip(Maltese,L"몰티즈",29,194,173,35,choosing==0);
         wordChip(Retriever,L"리트리버",208,194,173,35,choosing==1);

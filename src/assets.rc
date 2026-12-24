@@ -1,6 +1,14 @@
 #include <windows.h>
 #pragma code_page(65001)
 101 RCDATA "assets/pups.mesh"
+111 RCDATA "assets/places/garden.png"
+112 RCDATA "assets/places/rain.png"
+113 RCDATA "assets/places/snow.png"
+114 RCDATA "assets/places/cinema.png"
+115 RCDATA "assets/places/stars.png"
+116 RCDATA "assets/places/train.png"
+117 RCDATA "assets/places/pieces.png"
+118 RCDATA "assets/places/toys.png"
 201 RCDATA "build/201.cso"
 202 RCDATA "build/202.cso"
 203 RCDATA "build/203.cso"
@@ -17,8 +25,8 @@
 
 LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
 1 VERSIONINFO
-FILEVERSION 1,2,0,0
-PRODUCTVERSION 1,2,0,0
+FILEVERSION 1,3,0,0
+PRODUCTVERSION 1,3,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -33,8 +41,8 @@ BEGIN
       VALUE "ProductName", "몰티즈랑 리트리버\0"
       VALUE "InternalName", "MaltesePals\0"
       VALUE "OriginalFilename", "MaltesePals.exe\0"
-      VALUE "FileVersion", "1.2.0.0\0"
-      VALUE "ProductVersion", "1.2.0.0\0"
+      VALUE "FileVersion", "1.3.0.0\0"
+      VALUE "ProductVersion", "1.3.0.0\0"
     END
   END
   BLOCK "VarFileInfo"

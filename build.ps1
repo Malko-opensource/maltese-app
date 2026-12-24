@@ -36,7 +36,7 @@ try {
     Invoke-PupBuild $compiler ($flags+@('tools/compile_shaders.cpp','-o','build/compile_shaders.exe','-ld3dcompiler_47'))
     Invoke-PupBuild '.\build\compile_shaders.exe' @()
     Invoke-PupBuild $windres @('-DART_ONLY','-O','coff','-i','src/assets.rc','-o','build/pups.o')
-    foreach ($name in 'graphics','panel','life','audio','desktop') {
+    foreach ($name in 'graphics','scenery','panel','life','audio','desktop') {
         Invoke-PupBuild $compiler ($flags+@('-municode','-c',"src/$name.cpp",'-o',"build/$name.o"))
     }
     $renderer = @('build/graphics.o','build/pups.o')
@@ -45,13 +45,13 @@ try {
         Invoke-PupBuild '.\build\icon.exe' @()
     }
     Invoke-PupBuild $windres @('-O','coff','-i','src/assets.rc','-o','build/assets.o')
-    $objects = @('build/desktop.o','build/graphics.o','build/life.o','build/panel.o','build/audio.o','build/assets.o')
+    $objects = @('build/desktop.o','build/graphics.o','build/scenery.o','build/life.o','build/panel.o','build/audio.o','build/assets.o')
     Invoke-PupBuild $compiler ($flags+$extra+@('-municode','-mwindows','-o',$OutputFile)+$objects+$common+$app)
     $file = Get-Item -LiteralPath $OutputFile
     & $file.FullName --check | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Desktop check failed with code $LASTEXITCODE" }
     if ($Verify) {
-        foreach ($name in 'world','mind','autonomy','social','fetch','floor','bounds') {
+        foreach ($name in 'world','mind','autonomy','social','fetch','floor','bounds','outings','mouse') {
             Invoke-PupBuild $compiler ($flags+@("tests/$name.cpp",'build/life.o','-o',"build/$name.exe"))
             Invoke-PupBuild ".\build\$name.exe" @()
         }
@@ -61,15 +61,15 @@ try {
         Invoke-PupBuild '.\build\mix.exe' @()
         Invoke-PupBuild $compiler ($flags+@('tests/storage.cpp','-o','build/storage.exe','-lshell32'))
         Invoke-PupBuild '.\build\storage.exe' @()
-        foreach ($name in 'look','menu','scenes','timing') {
-            Invoke-PupBuild $compiler ($flags+@("tests/$name.cpp",'build/life.o','build/panel.o','-o',"build/$name.exe")+$renderer+$common+$app)
+        foreach ($name in 'look','menu','scenes','places','pointer','timing') {
+            Invoke-PupBuild $compiler ($flags+@("tests/$name.cpp",'build/life.o','build/panel.o','build/scenery.o','-o',"build/$name.exe")+$renderer+$common+$app)
             Invoke-PupBuild ".\build\$name.exe" @()
         }
     }
     if ($PreviewTools) {
         [void](New-Item -ItemType Directory -Path preview -Force)
         foreach ($name in 'reel','catalog') {
-            Invoke-PupBuild $compiler ($flags+@("tools/$name.cpp",'build/life.o','-o',"build/$name.exe")+$renderer+$common+$app)
+            Invoke-PupBuild $compiler ($flags+@("tools/$name.cpp",'build/life.o','build/scenery.o','-o',"build/$name.exe")+$renderer+$common+$app)
         }
         Invoke-PupBuild '.\build\catalog.exe' @()
     }

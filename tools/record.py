@@ -5,7 +5,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 encoder = sys.argv[1]
 name = sys.argv[2]
-if name not in ('rise','intro','together','watch','playmates','sounds','natural'):
+if name not in ('rise','intro','together','watch','playmates','sounds','natural','places','mouse'):
     raise ValueError(name)
 with Popen([root/'build/reel.exe',name], cwd=root, stdout=-1) as render:
     result=run([encoder,'-y','-hide_banner','-loglevel','error','-f','rawvideo',

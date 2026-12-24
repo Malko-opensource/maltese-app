@@ -72,6 +72,7 @@ struct Motion {
     // The optional stationary greeting uses the second rig. All travel stays on four paws.
     float tuck=0,rise=0,openArms=0,wrist=0;
     float meal=0,food=0,sip=0,eat=0,chew=0,lick=0,swallow=0;
+    float brace=0,shakePaw=0;
     float offer=0,high=0,reachOut=0,sideLook=0,beckon=0;
     float wink=0,worry=0,sulk=0,squeeze=0,yawn=0,shine=0;
     float dig=0,groom=0;
@@ -179,7 +180,7 @@ inline Pose solve(const Model& model,const Motion& m){
     Vec ch=b[Chest]+Vec{-.036f*rock,-.048f*dip*run,bob+.014f*breath-.023f*dip};
     Vec hd=b[Head]+Vec{-.029f*rock,-.10f*gaitPush,bob*.66f+.018f*breath-.024f*dip-.09f*gaitPush};
     // The haunches go down before the front paws come off the ground.
-    // This is the sole pose with the pads facing the viewer.
+    // A single wrist can also turn its pads forward for a handshake.
     hp+=Vec{.021f*m.sway,-.323f,-.323f}*seated;
     ch+=Vec{.062f*m.sway,.399f,.166f}*seated;
     hd+=Vec{.126f*m.sway,.609f,.168f}*seated;
@@ -203,6 +204,11 @@ inline Pose solve(const Model& model,const Motion& m){
     hp+=Vec{0,.064f,.019f}*sniff;
     ch+=Vec{0,-.038f,-.156f}*sniff;
     hd+=Vec{0,-.237f,-.512f}*sniff;
+    // A pull shifts the weight back through the pelvis, with the front
+    // toes still planted. The elastic return then reaches forward again.
+    hp+=Vec{0,.088f,-.069f}*m.brace;
+    ch+=Vec{0,.117f,-.113f}*m.brace;
+    hd+=Vec{0,.23f,-.127f}*m.brace;
     hd+=Vec{0,-.061f,-.096f}*m.eat+Vec{0,.008f,.029f}*m.chew;
     hd.z-=.031f*m.swallow;
     hd.z+=.039f*m.yawn;
@@ -322,6 +328,13 @@ inline Pose solve(const Model& model,const Motion& m){
             if(i==0&&m.groom>0){
                 end=mix(end,Vec{-.247f,-.987f,.943f+.054f*cosf(10.77f*time)},m.groom);
                 footRot-=1.12f*m.groom;
+            }
+            float show=sat(side*m.shakePaw);
+            if(show>0){
+                // Reach toward the viewer and turn the pads forward, keeping
+                // the other front leg under the shoulder for balance.
+                end=mix(end,Vec{side*.669f,-.796f,.675f+.128f*m.high},show);
+                footRot=mix(footRot,-1.392f-.21f*m.high,show);
             }
             float outHand=sat(side*m.offer);
             if(outHand>.0001f){

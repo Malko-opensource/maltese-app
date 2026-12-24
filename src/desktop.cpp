@@ -4,6 +4,7 @@
 #include "life.hpp"
 #include "audio.hpp"
 #include "props.hpp"
+#include "scenery.hpp"
 #include <windowsx.h>
 #include <shellapi.h>
 #include <wtsapi32.h>
@@ -54,7 +55,7 @@ struct Layer {
     void top(bool yes){
         SetWindowPos(wnd,yes?HWND_TOPMOST:HWND_NOTOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
     }
-    void put(const Image& data,int x,int y,bool show=true){
+    void put(const Image& data,int x,int y,bool show=true,BYTE opacity=255){
         if(!dc)dc=CreateCompatibleDC(nullptr);
         if(!dc)throw std::runtime_error("Desktop DC");
         if(!surface||w<data.w||h<data.h||w>data.w*2){
@@ -71,7 +72,7 @@ struct Layer {
         for(int j=0;j<data.h;j++)memcpy(pixels+w*j,data.pixels.data()+data.w*j,data.w*4);
         POINT screen{x,y},src{};
         SIZE size{data.w,data.h};
-        BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+        BLENDFUNCTION blend{AC_SRC_OVER,0,opacity,AC_SRC_ALPHA};
         if(!UpdateLayeredWindow(wnd,nullptr,&screen,&size,dc,&src,0,&blend,ULW_ALPHA))
             throw std::runtime_error("Layered window update failed");
         if(!shown&&show){
@@ -99,7 +100,10 @@ BOOL CALLBACK displayList(HMONITOR id,HDC,LPRECT,LPARAM data){
 class Desktop {
     HINSTANCE instance=GetModuleHandleW(nullptr);
     HWND owner=nullptr;
-    Layer dog[2],shade[2],ball,menu;
+    Layer dog[2],shade[2],backdrop,ball,knob,menu;
+    MouseArt playArt;
+    Scenery scene;
+    Landmarks marks;
     Panel panel;
     Preferences prefs;
     Storage storage;
@@ -141,11 +145,13 @@ class Desktop {
         if(!RegisterClassExW(&wc))throw std::runtime_error("Overlay registration");
         owner=CreateWindowExW(WS_EX_TOOLWINDOW,ownerType,brand,WS_POPUP,0,0,1,1,nullptr,nullptr,instance,this);
         if(!owner)throw std::runtime_error("Control window");
+        initWindow(backdrop,L"작은 배경",false);
         initWindow(shade[0],L"몰티즈 그림자",false);
         initWindow(shade[1],L"리트리버 그림자",false);
         initWindow(dog[1],L"리트리버 · Retriever",true);
         initWindow(dog[0],L"몰티즈 · Maltese",true);
         initWindow(ball,L"장난감 공",false);
+        initWindow(knob,L"터그 고리와 앞발",true);
         initWindow(menu,L"몰티즈랑 리트리버 · 설정",true,true);
     }
     void updateTray(bool create){
@@ -167,10 +173,11 @@ class Desktop {
     void arrange(){
         if(monitors.empty())return;
         bool top=prefs.onTop;
+        backdrop.top(top);
         for(auto& l:shade)l.top(top);
         int f=(front==1?1:0);
         dog[1-f].top(top);dog[f].top(top);
-        ball.top(top);
+        ball.top(top);knob.top(top);
         if(menu.shown)menu.top(true);
     }
     void displays(bool first=false){
@@ -186,6 +193,7 @@ class Desktop {
         float width=float(work().right-work().left),height=float(work().bottom-work().top);
         static const float sizes[]={45,71,98,134};
         unit=std::min({sizes[prefs.size]*current().dpi,width/7.65f,height/4.51f,223.f});
+        if(hasPlace(w.routine))audio.silence();
         w.place(width/unit,height/unit,first);
         dirty=true;
         arrange();
@@ -199,6 +207,7 @@ class Desktop {
     }
     void openPanel(POINT pt){
         if(testing)return;
+        cancelGame();
         RECT r=work();
         float dpi=current().dpi;
         auto id=MonitorFromPoint(pt,MONITOR_DEFAULTTONEAREST);
@@ -220,14 +229,32 @@ class Desktop {
         audio.silence();
         for(auto& d:dog)d.hide();
         for(auto& s:shade)s.hide();
-        ball.hide();
+        ball.hide();backdrop.hide();knob.hide();
+    }
+    void dropRing(){
+        w.releaseRing();
+        if(GetCapture()==knob.wnd)ReleaseCapture();
+        dirty=true;
+    }
+    void cancelGame(){
+        if(w.playing()){
+            w.stopMouse();dirty=true;
+            knob.hide();ball.hide();
+        }
+        if(GetCapture()==knob.wnd)ReleaseCapture();
+    }
+    void samplePointer(float x,float y){
+        w.point(x,y);
+        w.hand.nearNose=playArt.closeToNose(w);
     }
     void endDrag(bool click=false){
         int which=pressed;pressed=-1;
         if(dragging){w.putDown();dirty=true;}
         else if(click&&which>=0){
             if(paused){paused=false;updateTray(false);}
-            w.tap(which);dirty=true;
+            if(w.playing())w.mouseTap(which,playArt.touchesPaw(w));
+            else w.tap(which);
+            dirty=true;
         }
         dragging=false;
         if(GetCapture()==dog[0].wnd||GetCapture()==dog[1].wnd)ReleaseCapture();
@@ -240,6 +267,12 @@ class Desktop {
             m.hat=m.headwear==1?1.f:0.f;
         }
     }
+    void switchActivity(Routine r,int id=-1,bool manual=true){
+        // Rain and wheel sounds may still be playing when an outing is
+        // interrupted. Clear those voices immediately, including on a restart.
+        if(hasPlace(w.routine))audio.silence();
+        cancelGame();w.play(r,id,manual);
+    }
     void perform(Command action){
         bool changed=false,close=false,newThumb=false;
         switch(action){
@@ -248,6 +281,15 @@ class Desktop {
             audio.silence();stopping=true;
             PostQuitMessage(0);return;
         case Close:dismiss();return;
+        case MouseFollow:case MouseTug:case MouseTreat:case MousePaw:case MouseSit:case MouseRoll:{
+            if(prefs.pass)return;
+            endDrag();cancelGame();
+            paused=hidden=zoomed=false;
+            if(hasPlace(w.routine))audio.silence();
+            auto pt=cursor();w.point(localX(pt.x),localY(pt.y));
+            w.mouseGame(MouseGame(action-MouseFollow),panel.choosing);
+            close=true;break;
+        }
         case Fetch:case Greet:case Feed:case Water:case Walk:case Rise:{
             paused=hidden=zoomed=false;
             endDrag();
@@ -255,19 +297,25 @@ class Desktop {
                       action==Water?Routine::Drink:action==Walk?Routine::Walk:Routine::Rise;
             POINT pt=cursor();
             if(action==Greet)w.point(localX(pt.x),localY(pt.y));
-            w.play(r);close=true;break;
+            switchActivity(r);close=true;break;
         }
         case Hide:
-            endDrag();hidden=!hidden;if(hidden)hideDogs();
+            endDrag();cancelGame();hidden=!hidden;if(hidden)hideDogs();
             close=true;break;
         case Pause:
-            endDrag();paused=!paused;
+            endDrag();cancelGame();paused=!paused;
             if(paused)audio.silence();
             if(hidden){hidden=false;paused=false;}
             break;
-        case PlayTab:case ClosetTab:case OptionsTab:
-            panel.tab=action;panel.hover=NoCmd;
-            newThumb=action==ClosetTab;break;
+        case ToGarden:case ToRain:case ToSnow:case ToCinema:case ToStars:case ToTrain:
+            paused=hidden=zoomed=false;
+            endDrag();switchActivity(inPlace(action-ToGarden));close=true;break;
+        case ManualOnly:case Sometimes:case Often:
+            prefs.frequency=w.frequency=action-ManualOnly;changed=true;break;
+        case GoToMouse:case MouseTab:case ScenesTab:case PlayTab:case ClosetTab:case OptionsTab:
+            panel.tab=action==GoToMouse?MouseTab:action;panel.hover=NoCmd;
+            if(action==GoToMouse)panel.focus=NoCmd;
+            newThumb=panel.tab==ClosetTab||panel.tab==ScenesTab||panel.tab==MouseTab;break;
         case Maltese:case Retriever:
             panel.choosing=action==Retriever;newThumb=true;break;
         case SoftSound:case NaturalSound:
@@ -301,24 +349,24 @@ class Desktop {
             dress();changed=newThumb=true;break;
         }
         case Pass:
-            endDrag();prefs.pass=!prefs.pass;
+            endDrag();cancelGame();prefs.pass=!prefs.pass;
             for(auto& d:dog)d.pass(prefs.pass);
             break;
         case OnTop:
             prefs.onTop=!prefs.onTop;arrange();changed=true;break;
         case NextMonitor:
-            endDrag();screen=(screen+1)%int(monitors.size());
+            endDrag();cancelGame();screen=(screen+1)%int(monitors.size());
             displays(true);changed=true;close=true;hidden=false;break;
         case Roam:
             w.roaming=prefs.roam=!prefs.roam;
-            w.play(Routine::Roam,-1,false);
+            switchActivity(Routine::Roam,-1,false);
             for(auto& d:w.dogs)d.targetY=w.roaming?w.ground(w.floor*.67f):w.floor-.17f;
             changed=true;break;
         case Small:case Medium:case Large:case Huge:
-            if(prefs.size!=action-Small){endDrag();prefs.size=action-Small;displays();changed=true;}break;
+            if(prefs.size!=action-Small){endDrag();cancelGame();prefs.size=action-Small;displays();changed=true;}break;
         case Quiet:case Normal:case Lively:
             w.energy=prefs.energy=action-Quiet;
-            if(!paused)w.play(Routine::Roam,-1,false);
+            if(!paused)switchActivity(Routine::Roam,-1,false);
             changed=true;break;
         }
         if(changed&&!testing)storage.save(prefs,screen);
@@ -328,7 +376,7 @@ class Desktop {
         updateTray(false);
     }
     void trayMenu(){
-        dismiss();
+        dismiss();cancelGame();
         HMENU popup=CreatePopupMenu();
         if(!popup)return;
         auto add=[&](int id,const wchar_t* a,bool checked=false){
@@ -359,7 +407,9 @@ class Desktop {
         Motion display=d.m;
         if(!prefs.effects)display.heart=display.glow=0;
         mouth[id]=pose.ball;
-        gpu->draw(p,f,display,pose,w.toy.visible);
+        if(hasPlace(w.routine)||w.playing())marks.update(w,id,pose);
+        // The object at the lips always belongs to the separate prop layer.
+        gpu->draw(p,f,display,pose,true);
         int x=work().left+nearest(d.x*unit-f.ox);
         int y=work().top+nearest((d.y-d.height)*unit-f.oy);
         // Put the soft shadow in a separate mouse-transparent layer. The
@@ -382,12 +432,31 @@ class Desktop {
         if(hidden||locked||zoomed){hideDogs();return;}
         drawDog(1);drawDog(0);
         auto prop=presentedToy(w,mouth);
-        if(prop.visible&&prop.size>.01f){
+        // The background and loose props never receive pointer input. Props
+        // reuse the toy window because an outing never has a fetch ball.
+        bool showing=scene.draw(w,marks,unit,prefs.effects);
+        if(showing){
+            int x=work().left+nearest(w.anchor*unit-scene.width()*.5f);
+            int y=work().top+nearest((w.lane-placeTop)*unit);
+            BYTE alpha=BYTE(nearest(255*scene.opacity));
+            backdrop.put(scene.back,x,y,!testing,alpha);
+            ball.put(scene.front,x,y,!testing,alpha);
+        }else backdrop.hide();
+        playArt.draw(w,marks,unit,prefs.effects);
+        if(w.playing()&&playArt.canGrab&&!prefs.pass){
+            knob.put(playArt.handle,work().left+playArt.hx,work().top+playArt.hy,!testing);
+        }else{
+            if(GetCapture()==knob.wnd)ReleaseCapture();
+            knob.hide();
+        }
+        if(playArt.shown){
+            ball.put(playArt.detail,work().left+playArt.x,work().top+playArt.y,!testing);
+        }else if(!showing&&prop.visible&&prop.size>.01f){
             float u=unit;
             Frame f=Frame::toy(u,prop.h,prop.mesh);
             gpu->toy(toyImage,f,prop.h,prop.rotation,prop.size,prop.mesh,prop.flaps);
             ball.put(toyImage,work().left+nearest(prop.x*unit-f.ox),work().top+nearest(prop.y*unit-f.oy),!testing);
-        }else ball.hide();
+        }else if(!showing)ball.hide();
         int old=front;
         if(w.grip>=0)front=w.grip;
         else if(front<0||std::abs(w.dogs[0].y-w.dogs[1].y)>.064f)
@@ -417,13 +486,13 @@ class Desktop {
     void monitorDesktop(){
         if(delayedResize){
             delayedResize=false;
-            endDrag();dismiss();displays();
+            endDrag();cancelGame();dismiss();displays();
         }
         if(!hasTray)updateTray(true);
         bool full=!menu.shown&&!dragging&&fullScreen();
         if(full!=zoomed){
             zoomed=full;dirty=true;
-            if(full)hideDogs();
+            if(full){endDrag();cancelGame();hideDogs();}
         }
     }
     void menuKey(WPARAM key){
@@ -449,7 +518,7 @@ class Desktop {
                 case WM_ENDSESSION:if(wp)perform(Exit);return 0;
                 case WM_WTSSESSION_CHANGE:
                     if(wp==WTS_SESSION_LOCK||wp==WTS_REMOTE_DISCONNECT||wp==WTS_CONSOLE_DISCONNECT){
-                        locked=true;endDrag();dismiss();hideDogs();
+                        locked=true;endDrag();cancelGame();dismiss();hideDogs();
                     }else if(wp==WTS_SESSION_UNLOCK||wp==WTS_CONSOLE_CONNECT||wp==WTS_REMOTE_CONNECT){
                         locked=false;delayedResize=true;dirty=true;systemCheck=Time{};
                     }
@@ -504,6 +573,24 @@ class Desktop {
             case WM_RBUTTONUP:dismiss();return 0;
             }
         }
+        if(h==knob.wnd){
+            // Only a visible loop or a raised paw has a nonzero hit mask.
+            switch(msg){
+            case WM_MOUSEACTIVATE:return MA_NOACTIVATE;
+            case WM_SETCURSOR:SetCursor(LoadCursorW(nullptr,w.hand.holding?IDC_SIZEALL:IDC_HAND));return TRUE;
+            case WM_LBUTTONDBLCLK:case WM_LBUTTONDOWN:{
+                if(prefs.pass||!playArt.canGrab||!w.playing())return 0;
+                auto pt=cursor();samplePointer(localX(pt.x),localY(pt.y));
+                if(w.takeRing(playArt.handleX,playArt.handleY))SetCapture(h);
+                else if(playArt.touchesPaw(w))w.mouseTap(w.leader,true);
+                dirty=true;return 0;
+            }
+            case WM_RBUTTONUP:cancelGame();return 0;
+            case WM_LBUTTONUP:case WM_CANCELMODE:case WM_CAPTURECHANGED:
+                if(w.hand.holding)dropRing();
+                return 0;
+            }
+        }
         int id=h==dog[0].wnd?0:h==dog[1].wnd?1:-1;
         if(id>=0){
             if(msg==WM_NCHITTEST&&prefs.pass)return HTTRANSPARENT;
@@ -511,15 +598,21 @@ class Desktop {
             case WM_MOUSEACTIVATE:return MA_NOACTIVATE;
             case WM_SETCURSOR:SetCursor(LoadCursorW(nullptr,dragging?IDC_SIZEALL:IDC_HAND));return TRUE;
             case WM_RBUTTONUP:
-                if(pressed<0&&!prefs.pass)openPanel(cursor());
+                if(pressed<0&&!prefs.pass){
+                    panel.choosing=id;
+                    if(w.playing())cancelGame();
+                    else openPanel(cursor());
+                }
                 return 0;
             case WM_LBUTTONDBLCLK:
+                if(prefs.pass||w.playing())return 0;
                 dismiss();endDrag();
-                paused=false;w.play(Routine::Trick,id);updateTray(false);dirty=true;
+                paused=false;switchActivity(Routine::Trick,id);updateTray(false);dirty=true;
                 return 0;
             case WM_LBUTTONDOWN:
                 if(!prefs.pass){
                     dismiss();pressed=id;downPt=cursor();
+                    samplePointer(localX(downPt.x),localY(downPt.y));
                     SetCapture(h);
                 }
                 return 0;
@@ -529,6 +622,8 @@ class Desktop {
                     if(!dragging&&hypotf(float(point.x-downPt.x),float(point.y-downPt.y))>4.f*current().dpi){
                         if(paused){paused=false;updateTray(false);}
                         dragging=true;
+                        if(hasPlace(w.routine))audio.silence();
+                        cancelGame();
                         w.carry(id,localX(downPt.x),localY(downPt.y));
                     }
                     if(dragging)w.carry(id,localX(point.x),localY(point.y));
@@ -568,7 +663,7 @@ class Desktop {
     double rate()const{
         if(gpu->software)return prefs.size>1?14:21;
         if(prefs.economy)return (w.dogs[0].m.asleep>.94f&&w.dogs[1].m.asleep>.94f)?9:24;
-        if(dragging)return 60;
+        if(dragging||w.playing())return 60;
         if(w.dogs[0].m.asleep>.95f&&w.dogs[1].m.asleep>.95f)return 19;
         bool active=w.routine!=Routine::Roam;
         for(auto& d:w.dogs){
@@ -592,6 +687,7 @@ public:
         if(!testing)storage.init(prefs,screen,w.mind);
         auto data=resource(101);model.read(data.data,data.size);
         gpu=std::make_unique<Graphics>(model);
+        w.frequency=prefs.frequency;
         w.energy=prefs.energy;w.roaming=prefs.roam;w.sounds.natural=prefs.natural;dress();
         openWindows();
         displays(true);
@@ -609,7 +705,7 @@ public:
         if(registered)WTSUnRegisterSessionNotification(owner);
         if(hasTray)Shell_NotifyIconW(NIM_DELETE,&tray);
         if(frameTimer)CloseHandle(frameTimer);
-        for(auto wnd:{menu.wnd,ball.wnd,dog[0].wnd,dog[1].wnd,shade[0].wnd,shade[1].wnd,owner}){
+        for(auto wnd:{menu.wnd,knob.wnd,ball.wnd,dog[0].wnd,dog[1].wnd,shade[0].wnd,shade[1].wnd,backdrop.wnd,owner}){
             SetWindowLongPtrW(wnd,GWLP_USERDATA,0);
             DestroyWindow(wnd);
         }
@@ -634,12 +730,67 @@ public:
             require(!IsWindowVisible(dog[0].wnd));
             require(bool(GetWindowLongPtrW(dog[1].wnd,GWL_EXSTYLE)&WS_EX_TRANSPARENT)==prefs.pass);
         }
+        for(auto layer:{backdrop.wnd,ball.wnd})
+            require(GetWindowLongPtrW(layer,GWL_EXSTYLE)&WS_EX_TRANSPARENT);
+        perform(ScenesTab);drawPanel(true);
+        for(auto b:panel.buttons)require(panel.hit(b.x+b.w/2,b.y+b.h/2)==b.command);
+        for(auto rate:{Often,ManualOnly,Sometimes}){
+            perform(rate);require(w.frequency==rate-ManualOnly&&w.frequency==prefs.frequency);
+        }
+        for(int k=0;k<placeCount;k++){
+            perform(Command(ToGarden+k));
+            for(int n=0;n<99&&(!w.stage||w.time<1.24f);n++)w.tick(.15f);
+            draw();
+            require(w.routine==inPlace(k)&&scene.opacity>.98f&&!IsWindowVisible(backdrop.wnd));
+            require(!IsWindowVisible(ball.wnd)&&!IsWindowVisible(menu.wnd));
+            perform(Pause);require(paused);perform(Pause);
+            perform(Hide);draw();require(hidden&&!backdrop.shown&&!ball.shown);perform(Hide);draw();
+        }
         for(int i=0;i<2;i++){
             w.carry(i,w.dogs[i].x,w.dogs[i].y-1.f);
             w.carry(i,2.f,w.h*.3f);w.tick(.6f);draw();w.putDown();
             for(int t=0;t<12;t++)w.tick(.22f);
             require(w.grip<0&&w.dogs[i].height<.002f);
         }
+        perform(GoToMouse);drawPanel(true);require(panel.tab==MouseTab);
+        for(auto b:panel.buttons)require(panel.hit(b.x+b.w/2,b.y+b.h/2)==b.command);
+        for(int who:{0,1}){
+            perform(who?Retriever:Maltese);
+            for(auto action:{MouseFollow,MouseTug,MouseTreat,MousePaw,MouseSit,MouseRoll}){
+                perform(action);require(w.playing()&&w.leader==who);
+                samplePointer(w.w*.44f,w.h*.5f);
+                for(int j=0;j<47&&(!w.stage||w.time<.97f);j++)w.tick(.123f);
+                draw();
+                require(!IsWindowVisible(knob.wnd)&&!IsWindowVisible(ball.wnd));
+                if(action==MouseTug||action==MousePaw){
+                    require(playArt.canGrab);
+                    samplePointer(playArt.handleX,playArt.handleY);
+                    if(action==MouseTug){
+                        require(w.takeRing());
+                        samplePointer(w.mouseX+w.dir,w.mouseY-.43f);w.tick(.18f);draw();
+                        require(w.hand.holding&&w.hand.pull>.28f);
+                        events(knob.wnd,WM_CANCELMODE,0,0);
+                        require(!w.hand.holding);
+                    }else{
+                        require(playArt.touchesPaw(w));
+                        pressed=who;endDrag(true);w.tick(.14f);
+                        require(w.stage==2);
+                    }
+                }else if(action==MouseTreat){
+                    samplePointer(playArt.lipX,playArt.lipY);w.tick(.181f);
+                    require(w.stage==3);
+                }else if(action!=MouseFollow){
+                    pressed=who;endDrag(true);w.tick(.11f);require(w.stage==2);
+                }
+                events(dog[who].wnd,WM_RBUTTONUP,0,0);
+                require(!w.playing()&&!w.hand.holding);
+            }
+        }
+        perform(MouseTug);perform(Pass);perform(MousePaw);require(!w.playing()&&prefs.pass);
+        drawPanel();require(panel.hit(int(151*panel.scale),int(502*panel.scale))==Pass);perform(Pass);
+        perform(MouseFollow);perform(Pause);require(!w.playing()&&paused);perform(Pause);
+        perform(MousePaw);perform(Hide);require(!w.playing()&&hidden);perform(Hide);
+        perform(MouseTug);perform(Feed);require(w.routine==Routine::Feast);
         drawPanel(true);
         for(auto b:panel.buttons)require(panel.hit(b.x+b.w/2,b.y+b.h/2)==b.command);
         require(!menu.shown&&fault.empty());
@@ -670,7 +821,14 @@ public:
             }
             if(dirty||now>=soon){
                 auto pt=cursor();
-                w.point(localX(pt.x),localY(pt.y));
+                samplePointer(localX(pt.x),localY(pt.y));
+                // A non-activating layered window can lose capture when the
+                // pointer crosses another app. Only check the held button
+                // for the duration of a grab that started on our ring.
+                if(w.hand.holding){
+                    int button=GetSystemMetrics(SM_SWAPBUTTON)?VK_RBUTTON:VK_LBUTTON;
+                    if(!(GetAsyncKeyState(button)&0x8000))dropRing();
+                }
                 w.tick(float(std::min(.088,elapsed(then,now))));
                 audio.play(w.sounds,prefs.sound());
                 then=now;

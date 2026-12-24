@@ -3,13 +3,14 @@
 namespace pups {
 void World::live(float dt){
     auto& q=mind;
+    q.intermission=max(0.f,q.intermission-dt);
     for(float& left:q.cooldown)left=max(0.f,left-dt);
     float dist=hypotf(dogs[0].x-dogs[1].x,dogs[0].y-dogs[1].y);
     float near=step(7.8f,2.45f,dist);
     bool care=routine==Routine::Care;
     bool sleeping=routine==Routine::Snooze||routine==Routine::Nap||care;
     bool share=routine==Routine::Feast||routine==Routine::Nuzzle||routine==Routine::Flower||
-       routine==Routine::HighFive||routine==Routine::Yawn||care;
+       routine==Routine::HighFive||routine==Routine::Yawn||care||hasPlace(routine);
     float pairJoy=near*(share&&stage==1?1.f:0.f);
     float strain=0;
     for(int i=0;i<2;i++){
@@ -25,9 +26,12 @@ void World::live(float dt){
         float eat=(1-m.sip)*taste;
         float drink=m.sip*taste;
         float game=(routine==Routine::Fetch||routine==Routine::Dash||routine==Routine::HighFive||
-                     routine==Routine::Butterfly||routine==Routine::Trick)?1.f:0.f;
+                     routine==Routine::Butterfly||routine==Routine::Trick||
+                     (playing(MouseGame::Follow)&&moving>.25f)||(playing(MouseGame::Tug)&&i==leader&&hand.holding)||
+                     (routine==Routine::Snow&&stage))?1.f:0.f;
         float sniff=m.sniff*(1-sat(m.meal+m.ball));
         float observed=game*(routine==Routine::Butterfly?2.31f:.48f);
+        if(stage&&(routine==Routine::Garden||routine==Routine::Stars))observed+=1.63f;
         float wake=1-asleep;
         float big=max(n.hunger,n.thirst);
         float pent=step(70.f,98.f,max(n.exercise,n.explore));
@@ -36,7 +40,7 @@ void World::live(float dt){
         float space=step(4.5f,11.f,dist);
         float sweet=step(.0f,.68f,d.pet);
         float landing=d.impact*(routine==Routine::Carried?1.f:0.f);
-        float solace=routine==Routine::Quiet&&stage==1?1.f:0.f;
+        float solace=(routine==Routine::Quiet||routine==Routine::Rain)&&stage==1?1.f:0.f;
         float present=routine==Routine::Flower&&stage==1&&time>3.f&&i!=leader?1.f:0.f;
         float invitation=routine==Routine::Walk?1.f:0.f;
         float visiting=(routine==Routine::Greet||routine==Routine::Welcome)&&stage==1?1.f:0.f;

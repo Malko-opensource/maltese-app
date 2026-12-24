@@ -60,3 +60,18 @@ add(Routine::Trick,a.joy>=b.joy?0:1,play*(2.f+4.3f*step(38.f,89.f,max(a.joy,b.jo
 add(Routine::Flower,reassure?1-worried:1-alone,together*(reassure?32.f:1.8f+6.3f*meet+3.f*step(53.f,26.f,joy)));
 add(Routine::HighFive,active,cheer?play*(12.f+.129f*bond):0.f);
 
+// A single opportunity to go somewhere. Six sets must not crowd out meals,
+// water, a quiet minute apart or invitations to play.
+if(frequency&&intermission<=0&&unwell<73&&tense<47){
+    float available=(1-step(48.f,73.f,unwell))*(1-step(24.f,47.f,tense));
+    float togetherTime=available*(frequency==2?2.9f:1.f);
+    float fond=step(36.f,88.f,bond);
+    float lazy=step(15.f,48.f,tired);
+    add(Routine::Garden,scout,togetherTime*(1.4f+3.8f*search));
+    add(Routine::Rain,1-worried,togetherTime*(.91f+2.7f*meet+3.8f*comfort));
+    add(Routine::Snow,active,togetherTime*drive*mutual*(1.24f+4.1f*motion));
+    add(Routine::Cinema,alone,togetherTime*(1.1f+1.7f*fond+1.6f*step(45.f,84.f,joy)));
+    add(Routine::Stars,1-alone,togetherTime*calm*(1.1f+1.7f*fond+2.6f*meet));
+    add(Routine::Train,sleepy,togetherTime*calm*(.98f+4.8f*lazy));
+}
+

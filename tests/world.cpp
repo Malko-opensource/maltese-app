@@ -25,11 +25,18 @@ struct Survey {
     Model model=readModel();
     double elapsed=0,skate=0,loose=0,maxTurn=0,maxStep=0;
     long long feet=0,samples=0,poses=0,changes=0,fourLeg=0,stalled=0;
-    int counts[32]{},idle[32]{};
-    void exercise(int seq,float width,float height,int energy,bool whole,bool outfit,float seconds){
+    int counts[countRoutines]{},idle[32]{};
+    void exercise(int seq,float width,float height,int energy,bool whole,bool outfit,float seconds,bool overstimulated=false){
         World w(seq+6654);
         w.energy=energy;w.roaming=whole;w.party=outfit;
         w.place(width,height,true);
+        if(overstimulated){
+            // A calm pair can go hours without needing a break. Start one
+            // run with both dogs tense and let the normal policy choose.
+            for(auto& n:w.mind.dog){
+                n.grump=92;n.anxiety=71;n.thirst=18;n.hunger=17;n.fatigue=12;
+            }
+        }
         w.tick(.0083f);
         Vec lastFoot[2][4]{};
         bool prior[2][4]{};
@@ -104,12 +111,13 @@ struct Survey {
         printf("%.2f hours / %lld frames / %lld rig solves / %lld state changes\n",elapsed/3600,samples,poses,changes);
         printf("peak turn %.3f rad/s, peak root speed %.3f, stalls >2s %lld\n",maxTurn,maxStep,stalled);
         printf("walking %lld, planted frames %lld, foot travel/frame %.8f\n",fourLeg,feet,skate/max(1LL,feet));
-        printf("shared routines");for(int i=0;i<32;i++)if(counts[i])printf(" %d=%d",i,counts[i]);puts("");
+        printf("shared routines");for(int i=0;i<countRoutines;i++)if(counts[i])printf(" %d=%d",i,counts[i]);puts("");
         printf("idle gestures");for(int i=0;i<32;i++)if(idle[i])printf(" %d=%d",i,idle[i]);puts("");
         require(poses>20000&&fourLeg>10000&&changes>500&&feet>2000,"Insufficient simulation");
         require(stalled==0,"Crowding deadlock");require(maxTurn<6.0f,"Turn too fast");require(maxStep<8.4f,"Position stepped");
         require(skate/feet<.0045,"Paw slip");
         for(int i=0;i<=int(Routine::Carried);i++)require(counts[i],"Untested routine");
+        for(int i=0;i<placeCount;i++)require(counts[int(inPlace(i))],"Untested outing");
         for(int i=0;i<=int(Idle::Peek);i++)require(idle[i],"Untested idle");
     }
 };
@@ -122,6 +130,7 @@ int main(){
             float heights[]={12,8.13f,4.51f,26.2f,20.16f};
             survey.exercise(i,widths[i%5],heights[i%5],(i/5+1)%3,(i&1),(i%4)<2,(i==1?3830.f:921.f));
         }
+        survey.exercise(17,16.f,9.f,0,false,false,125.f,true);
         survey.report();puts("OK");
     }catch(const std::exception& e){fprintf(stderr,"FAILED: %s\n",e.what());return 1;}
 }

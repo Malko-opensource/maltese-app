@@ -292,7 +292,8 @@ void World::interact(Plan (&g)[2],float dt){
         a.tilt+=.163f*side*hear;
         float leave=step(1.31f,2.13f,t);
         a.yaw-=1.38f*side*leave;a.face-=.18f*side*leave;
-        a.x=safe(q.anchor-side*(nap?.79f:1.32f),1.61f);
+        // Leave room for a last footfall and the retriever's turning ear.
+        a.x=safe(q.anchor-side*(nap?.79f:1.32f),1.71f);
         a.speed=t>1.47f?1.382f:0;a.sideLook*=1-leave;
         a.sniff=.53f*step(2.28f,2.88f,t);
         if(t>3.11f)settleReply();

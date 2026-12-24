@@ -10,9 +10,9 @@ int main(){
     prefs.outfit[0][0]=2;prefs.outfit[1][0]=5;prefs.outfit[1][1]=3;prefs.outfit[0][1]=1;
     for(float scale:{1.f,1.5f,2.f,.81f}){
         panel.scale=scale;
-        for(int i=0;i<4;i++){
-            panel.tab=i<3?Command(ClosetTab+i):ClosetTab;
-            panel.choosing=i==3?1:0;
+        for(int i=0;i<7;i++){
+            panel.tab=std::array<Command,7>{ClosetTab,PlayTab,OptionsTab,ClosetTab,ScenesTab,MouseTab,MouseTab}[i];
+            panel.choosing=i==3||i==6?1:0;
             panel.thumbnails(graphics,model,prefs);
             panel.draw(prefs,false,false);
             for(const auto& b:panel.buttons){

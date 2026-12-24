@@ -18,13 +18,31 @@ int main(){
     model.read(bytes.data(),bytes.size());
     int poses=0,rolls[2]{};
     float clearance=100;
-    for(int run=0;run<8;run++){
+    for(int run=0;run<16;run++){
         World w(run*351+3537);
         w.roaming=(run%2);w.energy=run%3;
         w.place(run%4<2?7.65f:35.f,run%4<2?4.51f:15.4f,true);
-        const int headwear[]={1,5,3,0};
+        const int headwear[]={1,5,3,0,1,5,3,0};
         w.worn[0][0]=w.worn[1][0]=headwear[run/2];
-        for(int k=0;k<18000;k++){
+        for(int k=0;k<(run<8?18000:2160);k++){
+            if(run>=8){
+                // Reversals at all four corners, a strong diagonal pull, and
+                // every trick on alternating sides of a small or wide screen.
+                int game=(k/180)%6,j=k%180,who=((run%2)+(k/1080))%2;
+                if(j==0){
+                    w.point(w.w*.48f,w.h*.58f);
+                    w.mouseGame(MouseGame(game),who);
+                }
+                if(game==0)w.point((j/54)%2?w.w-.01f:.01f,(j/43)%2?w.h-.01f:.01f);
+                if(w.stage==1&&w.time>.77f){
+                    if(game==1)w.takeRing();
+                    else w.mouseTap(who,true);
+                }
+                if(w.hand.holding){
+                    w.point(w.hand.fromX+w.dir*1.75f,w.hand.fromY+1.78f*sinf(w.time*9.f));
+                    if(w.time>2.f)w.releaseRing();
+                }
+            }
             w.tick(1/30.f);
             if(k%4!=1)continue;
             for(int i=0;i<2;++i){
@@ -56,7 +74,7 @@ int main(){
                 }
                 float pad=min({dog.x+sc*left,w.w-dog.x-sc*right,dog.y-sc*top,
                     w.h-dog.y+sc*bottom,2.17f-max(-left,right),3.85f-top,.49f+bottom});
-                if(pad<-.01f){
+                if(pad<-.001f){
                     fprintf(stderr,"Clipped dog %d at sample %d of run %d, %.4f\n",i,k,run,pad);
                     return 1;
                 }

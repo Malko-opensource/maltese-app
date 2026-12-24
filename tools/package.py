@@ -50,8 +50,10 @@ run([probe / exe.name, '--check'], cwd=probe, check=True, timeout=35)
 print('Packaged application passed the offline desktop check')
 
 files = [root / name for name in ('.gitignore', '.gitattributes', 'README.md', 'build.ps1',
-    'assets/app.ico', 'assets/pups.mesh', 'art/Maltese-Retriever.blend')]
+    'assets/app.ico', 'assets/pups.mesh', 'art/Maltese-Retriever.blend', 'art/Places.blend')]
 files.append(guide)
+for name in ('garden', 'rain', 'snow', 'cinema', 'stars', 'train', 'pieces', 'toys'):
+    files.append(root / 'assets' / 'places' / (name + '.png'))
 # Only package the WAVs that the resource compiler consumes. Private takes and
 # listening copies must never be included by a broad directory glob.
 declarations=(root/'src/sounds.inc').read_text(encoding='utf-8').splitlines()

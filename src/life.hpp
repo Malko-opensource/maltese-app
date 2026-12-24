@@ -2,6 +2,7 @@
 #include "pose.hpp"
 #include "social.hpp"
 #include "sound.hpp"
+#include "places.hpp"
 namespace pups {
 // Lengths are measured in pet space. The display scale and the monitor origin
 // deliberately never enter the decision logic.
@@ -14,6 +15,7 @@ struct Plan {
     float nap=0,shake=0,stretch=0,lean=0;
     float perch=0,dip=0,sway=0,surprise=0,reach=0,paw=0;
     float eat=0,meal=0,food=0,lick=0,sip=0,chew=0,swallow=0;
+    float brace=0,shakePaw=0;
     float offer=0,high=0,reachOut=0,sideLook=0,beckon=0;
     float wink=0,worry=0,sulk=0,squeeze=0,yawn=0,shine=0,blush=0,happy=0;
     float tuck=0,rise=0,openArms=0,wrist=0,dig=0,groom=0;
@@ -47,7 +49,27 @@ struct Ball {
     float link=0;
     float flaps=0;
 };
+// The pointer games are opt-in. Only the current gesture survives an input
+// frame. They never enter the automatic choice table or the saved profile.
+enum class MouseGame { Follow,Tug,Treat,Paw,Sit,Roll };
+struct MousePlay {
+    MouseGame game=MouseGame::Follow;
+    bool cue=false,nearNose=false,holding=false,eaten=false;
+    float x=0,y=0,settle=0,closeTime=0,away=0;
+    float dx=0,dy=0,pull=0,spring=0,effort=0,jerk=0;
+    float fromX=0,fromY=0;
+};
 struct World {
+    MousePlay hand;
+    bool playing()const{return routine==Routine::Mouse;}
+    bool playing(MouseGame g)const{return playing()&&hand.game==g;}
+    void mouseGame(MouseGame g,int who);
+    void stopMouse();
+    void mouseTap(int i,bool onPaw=false);
+    bool takeRing(float centerX=-1.f,float centerY=-1.f);
+    void releaseRing();
+    bool overDesktop()const{return mouseX>=0&&mouseX<w&&mouseY>=0&&mouseY<h;}
+
     Random random;
     Mind mind;
     Sounds sounds;
@@ -55,9 +77,11 @@ struct World {
     Friendship friendship;
     int worn[2][2]{};
     bool adorned(int i)const{return party||worn[i][0]||worn[i][1];}
-    Forecast forecast()const{return mind.forecast(energy);}
+    Forecast forecast()const{return mind.forecast(energy,frequency);}
     float w=22,h=14,floor=13.54f;
     int energy=1; // 0 quiet, 1 normal, 2 lively
+    int frequency=1; // 0 only by request, 1 occasionally, 2 often
+    bool echo=false;
     bool party=false,roaming=false;
     Dog dogs[2];
     Ball toy;
@@ -116,6 +140,8 @@ private:
     void returnBall(Plan (&p)[2],float dt);
     void live(float dt);
     void episode(Plan (&p)[2],float dt);
+    void mousePlan(Plan (&g)[2],float dt);
+    void outing(Plan (&g)[2],float dt);
     Idle idleFor(int i);
     void stroll();
     void emote(int i,Plan& p,float dt);
