@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src data:; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>몰티즈랑 리트리버 · 소리 비교</title>
+<style>
+:root{color-scheme:light;--green:#246551;--deep:#164638;--ink:#342e29;--sub:#6b6158;--paper:#faf8f2;--hair:#e4dfd3;--stripe:#dfebe2;--white:#fffefa}
+*{box-sizing:border-box}
+html{font:16px/1.55 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink);background:var(--paper)}
+body{margin:0;word-break:keep-all;letter-spacing:-.027em}
+main{max-width:1160px;width:90%;margin:auto;padding:32px 0 44px}
+button,input{font:inherit;color:inherit;letter-spacing:inherit;touch-action:manipulation}
+a{color:var(--green);text-underline-offset:4px;text-decoration-thickness:1px}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #438d78;outline-offset:3px}
+svg{display:block;fill:currentColor}
+svg.icon,.listenIcon svg{width:22px;height:22px}
+.symbols{width:0;height:0;position:absolute;overflow:hidden}
+header,.brand,.tools,.playerBar,.kicker,.row,.credit,.chapter,.vol,.soundPick,.refHead,footer{display:flex;align-items:center}
+header,.row,.credit,.refHead,footer{justify-content:space-between}
+header{margin-bottom:23px;gap:15px}
+.brand{gap:12px}
+.brand h1{font-size:clamp(21px,2.25vw,30px);line-height:1.3;margin:0;letter-spacing:-.06em}
+.brand p{font-size:13px;color:var(--green);font-weight:700;letter-spacing:-.025em;margin:0 0 3px}
+.logo{background:#dbeadf;color:var(--green);width:58px;height:58px;border-radius:21px;display:grid;place-items:center;transform:rotate(-6deg)}
+.logo svg{width:37px;height:37px}
+.jump{font-size:14px;text-decoration:none;font-weight:700;color:var(--green);padding:8px 14px;border:1px solid #c9dacf;border-radius:100px;white-space:nowrap}
+.jump:hover{background:var(--stripe)}
+.deck{display:grid;grid-template-columns:minmax(0,2.35fr) minmax(294px,1fr);gap:28px;align-items:stretch}
+.screen{background:#fff;box-shadow:0 2px 4px #47331509,0 14px 35px #593f1a09;border:1px solid var(--hair);border-radius:24px;overflow:hidden;display:flex;flex-direction:column}
+#stage{position:relative;display:grid;width:100%;background:#d9e5c3;flex:1;place-items:center;isolation:isolate}
+#stage:focus-visible{outline-offset:-5px}
+video{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;pointer-events:none}
+#stage .mainPlay{position:absolute;display:grid;place-items:center;width:66px;height:66px;border-radius:50%;color:#fff;background:#195d4ce8;box-shadow:0 3px 17px #19423326;transition:transform .16s}
+.mainPlay svg{width:33px;height:33px}
+#stage:hover .mainPlay{transform:scale(1.05)}
+#stage[data-playing="1"] .mainPlay{display:none}
+.playerBar{padding:12px 19px;min-height:62px;gap:14px}
+#transport,#mute{min-height:36px;display:grid;place-items:center;color:var(--green);flex-shrink:0;width:28px}
+#transport svg{height:24px;width:24px}
+.time,.chapter time,.credit{font:13px/1.4 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;white-space:nowrap;color:var(--sub)}
+.time b{font-weight:650;color:var(--ink)}
+.vol{gap:7px;margin-left:3px}
+.vol input{width:72px}
+input[type=range]{appearance:none;display:block;background:linear-gradient(90deg,var(--green) 0 var(--value,0%),#e3e3db var(--value,0%) 100%) center/100% 5px no-repeat;margin:0;border:0;min-width:0;height:30px;cursor:pointer;accent-color:var(--green)}
+#scrub{flex:1;width:100%}
+input::-webkit-slider-thumb{appearance:none;background:var(--green);height:13px;width:13px;border-radius:50%}
+input::-moz-range-thumb{background:var(--green);height:13px;width:13px;border-radius:50%;border:none}
+aside{padding:6px 0;align-self:center}
+h2,h3,p{margin:0}
+h2{font-size:23px;letter-spacing:-.05em;line-height:1.4}
+h3{font-size:15px}
+.kicker{font-size:12px;font-weight:700;letter-spacing:.035em;color:var(--green);margin-bottom:5px;gap:7px}
+.switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:14px;padding:4px;background:#eae7de;margin:17px 0 11px}
+.soundPick{font-weight:700;color:var(--sub);font-size:15px;border-radius:11px;min-height:42px;justify-content:center;gap:7px}
+.soundPick svg{width:21px;height:21px}
+.soundPick:hover{background:#ffffff80}
+.soundPick[aria-pressed=true]{background:var(--green);color:white;box-shadow:0 2px 6px #143b311a}
+#explain{color:var(--sub);font-size:14px;min-height:46px;line-height:1.65}
+.list{border-top:1px solid var(--hair);padding-top:15px;margin-top:14px}
+.list h3{margin:0 0 8px 2px}
+.chapter{border-radius:11px;gap:13px;padding:11px 12px;width:100%;font-size:15px;text-align:left;min-height:46px}
+.chapter time{color:#786d61;font-weight:500}
+.chapter:hover{background:#f0eee6}
+.chapter[aria-current=true]{background:#e2eee4;color:var(--deep);font-weight:700}
+.chapter[aria-current=true] time{color:var(--green);font-weight:700}
+.chapter svg{height:16px;width:16px;margin-left:auto;color:var(--green);opacity:0}
+.chapter[aria-current=true] svg,.chapter:hover svg{opacity:1}
+#message{font-size:14px;color:#a33e2f;margin-top:6px}
+#message:empty{display:none}
+section.fields{margin-top:42px}
+.refHead{gap:10px;margin-bottom:17px;align-items:baseline}
+.refHead p,.intro{font-size:14px;line-height:1.6;color:var(--sub)}
+.samples{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.clip{border:1px solid var(--hair);border-radius:17px;background:var(--white);min-width:0}
+.clip.on{background:#f0f7ef;border-color:#89ad97}
+.take{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:13px;padding:18px 20px 8px;text-align:left;width:100%;border-radius:16px}
+.sampleInfo{display:grid;gap:1px}
+.sampleInfo strong{font-size:16px}
+.sampleInfo>span{font-size:13px;color:var(--sub)}
+.listenIcon{display:grid;place-items:center;border-radius:50%;width:41px;height:41px;color:var(--green);background:#deeee3}
+.clip:nth-child(2n) .listenIcon{color:#885521;background:#faebcb}
+.take:hover .listenIcon,.clip.on .listenIcon{background:var(--green);color:white}
+.peaks{grid-column:1/3;width:100%;height:34px;color:#90af99;stroke:currentColor;stroke-width:2;stroke-linecap:round;fill:none}
+.clip:nth-child(2n) .peaks{color:#ddb068}
+.clip.on .peaks{color:var(--green)}
+.credit{padding:1px 20px 15px;font-size:12px;gap:12px}
+.credit a{max-width:80%;overflow:hidden;text-overflow:ellipsis;color:#625a53;text-decoration:none}
+.credit a:hover{text-decoration:underline}
+.references{margin-top:36px;border-top:1px solid var(--hair);padding:24px 0 18px}
+.references h2{font-size:20px}
+.refs{display:grid;grid-template-columns:1fr 1fr;gap:18px 38px;margin-top:18px}
+.refs a{display:inline-block;font-size:15px;font-weight:bold}
+.refs p{font-size:14px;color:var(--sub);margin-top:4px}
+footer{font-size:12px;color:var(--sub);border-top:1px solid var(--hair);padding-top:17px;margin-top:12px;gap:14px}
+footer a{flex-shrink:0}
+@media(max-width:1000px){
+ main{width:93%}.deck{gap:19px;grid-template-columns:minmax(0,2fr) minmax(250px,1fr)}
+ .screen{align-self:center}
+ .playerBar{gap:9px;padding:10px 12px;min-height:50px}
+ .chapter{min-height:38px;padding:8px 10px}
+ .switch{margin:11px 0 8px}.list{margin-top:10px;padding-top:10px}
+ .soundPick{font-size:14px;gap:5px}#explain{font-size:13px;min-height:44px}
+ .refHead{display:block}.refHead p{margin-top:5px}.take{padding:15px 15px 7px}
+}
+@media(max-width:810px){
+ main{max-width:690px;padding:24px 0;width:91%}
+ header{margin-bottom:16px}.brand{gap:10px}.logo{width:48px;height:48px;border-radius:17px}.logo svg{width:31px;height:31px}
+ .deck{display:block}.screen{border-radius:18px}.playerBar{gap:9px;padding:8px 13px}
+ aside{padding:22px 0 0}.list{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:0;margin-top:9px;padding:0}
+ .list h3,.chapter svg{display:none}.chapter{gap:8px;font-size:14px;padding:10px;line-height:1.4}.chapter time{font-size:12px}
+ .soundPick{font-size:15px}.samples{grid-template-columns:1fr 1fr;gap:12px}
+ h2{font-size:21px}#explain{min-height:0;font-size:14px}
+ section.fields{margin-top:27px}.refs{gap:18px}.vol input{width:60px}
+ .references{margin-top:27px}
+}
+@media(max-width:540px){
+ header{gap:4px}.brand p{font-size:12px}.brand h1{font-size:19px}.jump{font-size:12px;padding:6px 9px}
+ .logo{width:40px;height:40px;border-radius:14px}.logo svg{width:26px;height:26px}
+ .samples,.refs{grid-template-columns:1fr}.take{grid-template-columns:auto minmax(110px,1.4fr) 1fr;gap:10px;padding:15px 14px 7px}.sampleInfo strong{font-size:15px}.sampleInfo>span{font-size:12px}.listenIcon{width:36px;height:36px}
+ .peaks{grid-column:auto;height:27px}.credit{padding:3px 16px 12px}.chapter{padding:8px 5px}.time{font-size:12px}.vol input{width:43px}
+ .playerBar{padding:5px 10px;gap:7px}.vol{margin:0;gap:2px}footer{display:block}footer a{display:inline-block;margin-top:7px}
+ #stage .mainPlay{width:50px;height:50px}.mainPlay svg{width:25px;height:25px}
+}
+@media(max-width:355px){.jump{display:none}.chapter{font-size:13px}.chapter time{font-size:11px}.vol input{width:32px}.sampleInfo{word-break:normal}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="paw" viewBox="0 0 48 48">
+    <ellipse cx="15" cy="11" rx="5" ry="7.3" transform="rotate(-15 15 11)"/><ellipse cx="31" cy="10" rx="5" ry="7.4" transform="rotate(14 31 10)"/>
+    <ellipse cx="6" cy="23" rx="4.6" ry="6.3" transform="rotate(-26 6 23)"/><ellipse cx="41" cy="22" rx="4.6" ry="6.3" transform="rotate(23 41 22)"/>
+    <path d="M24 20C16 20 15 27 10 32 4 39 10 46 18 43 22 42 25 42 30 43 39 46 44 39 38 32 33 27 31 20 24 20"/>
+  </symbol>
+  <symbol id="bubbles" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="9.5" cy="14" r="6.7"/><circle cx="17.5" cy="5" r="3"/><path stroke-linecap="round" d="M6.1 14.3c0-1.8 1.3-3.6 3.2-3.8"/></g><circle cx="20" cy="15" r="1.8"/>
+  </symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 4.7C6 3 7.8 2.3 9.2 3.2l11 7.1c1.4.8 1.4 2.6 0 3.4l-11 7.1c-1.4.9-3.2.2-3.2-1.5Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><rect x="5" y="3" width="5" height="18" rx="2"/><rect x="14" y="3" width="5" height="18" rx="2"/></symbol>
+  <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9Z"/><path d="M16 9q3 3 0 6M19 6q6 6 0 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9Z"/><path d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></symbol>
+  <symbol id="signal" viewBox="0 0 20 20"><path d="M3 8v4m5-8v12m5-10v8m4-6v4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+</defs></svg>
+<main>
+  <header>
+    <div class="brand"><div class="logo" aria-hidden="true"><svg><use href="#paw"/></svg></div>
+      <div><p>몰티즈랑 리트리버</p><h1>같은 장면, 두 가지 소리</h1></div>
+    </div>
+    <a class="jump" href="#real">실제 녹음 듣기 ↓</a>
+  </header>
+  <section class="deck" aria-label="두 가지 소리 비교">
+    <div class="screen">
+      <button type="button" id="stage" aria-label="영상 재생">
+        <video id="movie" tabindex="-1" preload="auto" muted playsinline aria-hidden="true" src="data:video/webm;base64,@@FILM@@"></video>
+        <span class="mainPlay"><svg><use href="#play"/></svg></span>
+      </button>
+      <div class="playerBar">
+        <button id="transport" aria-label="재생"><svg class="icon"><use href="#play"/></svg></button>
+        <span class="time"><b id="elapsed">0:00</b> / 0:28</span>
+        <input aria-label="재생 위치" id="scrub" type="range" min="0" max="28" value="0" step=".01">
+        <div class="vol">
+          <button id="mute" aria-label="음소거"><svg class="icon"><use href="#speaker"/></svg></button>
+          <input type="range" min="0" max="100" value="78" id="vol" aria-label="음량">
+        </div>
+      </div>
+    </div>
+    <aside>
+      <h2>소리 느낌</h2>
+      <div class="switch" role="group" aria-label="소리 느낌">
+        <button class="soundPick" aria-pressed="true" data-mix="0"><svg><use href="#bubbles"/></svg>말랑하게</button>
+        <button class="soundPick" aria-pressed="false" data-mix="1"><svg><use href="#paw"/></svg>자연스럽게</button>
+      </div>
+      <p id="explain" aria-live="polite">걸을 땐 짧게 ‘뽁’ 소리가 나요. 리트리버가 깜짝 놀라면 소리도 따라 올라가요.</p>
+      <nav class="list" aria-label="장면 선택"><h3>장면 골라 듣기</h3>
+        <button class="chapter" data-start="0" aria-current="true"><time>0:00</time>총총, 산책<svg><use href="#signal"/></svg></button>
+        <button class="chapter" data-start="4"><time>0:04</time>같이 놀자!<svg><use href="#signal"/></svg></button>
+        <button class="chapter" data-start="13.8"><time>0:14</time>잠깐 숨 고르기<svg><use href="#signal"/></svg></button>
+        <button class="chapter" data-start="16"><time>0:16</time>나란히 깡충<svg><use href="#signal"/></svg></button>
+        <button class="chapter" data-start="20.5"><time>0:21</time>꾸벅꾸벅<svg><use href="#signal"/></svg></button>
+      </nav>
+      <p id="message" role="alert"></p>
+    </aside>
+  </section>
+  <section id="real" class="fields">
+    <div class="refHead">
+      <h2>실제 강아지 소리</h2>
+      <p>하나씩 눌러 보세요. 녹음을 들을 때는 영상이 잠시 멈춰요.</p>
+    </div>
+    <div class="samples">@@CARDS@@</div>
+  </section>
+  <section class="references">
+    <h2>영상을 보며 들은 소리</h2>
+    <div class="refs">
+      <div><a href="https://www.bilibili.com/video/BV1ng7C6TEpc/" target="_blank" rel="noopener noreferrer">지하철에서 잠든 날 ↗</a><p>처음 5초는 짧은 물방울 소리가 촘촘해요. 13초쯤 리트리버가 잠에서 깰 때는 음이 휘어 올라가요.</p></div>
+      <div><a href="https://www.bilibili.com/video/BV13NNE6nETS/?t=5" target="_blank" rel="noopener noreferrer">축구장에서 ↗</a><p>6~8초에 공을 지키는 리트리버 앞에서 몰티즈가 뛰어요. 점프에 맞춰 작은 짖음이 이어져요.</p></div>
+      <div><a href="https://www.bilibili.com/video/BV1Chgv6NERc/" target="_blank" rel="noopener noreferrer">잔디밭에서 ↗</a><p>리트리버가 언덕을 내려와 구르는 동안 ‘뽁’이 반복돼요. 나란히 누운 뒤에는 짧은 짖음이 띄엄띄엄 들려요.</p></div>
+      <div><a href="https://www.bilibili.com/video/BV1Y5AjzZEx3/" target="_blank" rel="noopener noreferrer">놀이터에서 ↗</a><p>시작 직후 계단에서 뒤뚱거리면 음도 흔들려요. 10초가 지나면 놀이기구가 튕길 때마다 탄력 있는 소리가 나요.</p></div>
+    </div>
+  </section>
+  <footer>
+    <p>비교 영상의 음량은 앱 설정과 독립적입니다. 실제 녹음은 Freesound의 CC0 자료를 짧게 잘라 음량을 맞췄어요. 외부 링크를 열 때만 인터넷을 사용합니다.</p>
+    <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.ko" target="_blank" rel="noopener noreferrer">CC0 안내 ↗</a>
+  </footer>
+</main>
+<script type="application/octet-stream" id="mix0">@@SOUNDS@@</script>
+<script type="application/octet-stream" id="mix1">@@NATURAL@@</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const all = css => Array.from(document.querySelectorAll(css));
+const v=$('movie'), stage=$('stage'), scrub=$('scrub'), vol=$('vol'), tr=$('transport');
+const clips=all('.clip'), chapters=all('.chapter'), styles=all('.soundPick');
+const clamp = value => Math.max(0, Math.min(value,28));
+let context, master, buffers, loading, sources=[], levels=[], active=0, origin=0, lastVol=78;
+let token=0, audition=null, dragging=false, continueAfterSeek=false, frozen=0;
+const say=message=>{$('message').textContent=message};
+const glyph = (element, ref) => element.querySelector('use').setAttribute('href','#'+ref);
+const clock=pos=>'0:'+String(Math.floor(clamp(pos))).padStart(2,'0');
+function track(el){el.style.setProperty('--value',100*Number(el.value)/Number(el.max)+'%')}
+function refresh(){
+  const playing=!v.paused&&!v.ended, pos=dragging?Number(scrub.value):clamp(v.currentTime);
+  stage.dataset.playing=playing?'1':'0';
+  stage.setAttribute('aria-label',playing?'영상 일시 정지':'영상 재생');
+  tr.setAttribute('aria-label',playing?'일시 정지':'재생');
+  glyph(tr,playing?'pause':'play');
+  $('elapsed').textContent=clock(pos);
+  if(!dragging)scrub.value=pos;
+  scrub.setAttribute('aria-valuetext',clock(pos));
+  track(scrub);
+  chapters.forEach((btn,i)=>{
+    const selected=pos>=Number(btn.dataset.start)&&(!chapters[i+1]||pos<Number(chapters[i+1].dataset.start));
+    if(selected)btn.setAttribute('aria-current','true');
+    else btn.removeAttribute('aria-current');
+  });
+}
+function volume(){
+  track(vol);
+  const level=Number(vol.value)/100;
+  if(level>0)lastVol=Number(vol.value);
+  if(master)master.gain.setTargetAtTime(level,context.currentTime,.008);
+  for(const c of clips)c.querySelector('audio').volume=level;
+  glyph($('mute'),level?'speaker':'muted');
+  $('mute').setAttribute('aria-label',level?'음소거':'소리 켜기');
+}
+function mix(index){
+  active=index;
+  styles.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  $('explain').textContent=index?
+    '발톱이 바닥에 닿는 소리와 두 강아지의 실제 짖는 소리를 들어 보세요.':
+    '걸을 땐 짧게 ‘뽁’ 소리가 나요. 리트리버가 깜짝 놀라면 소리도 따라 올라가요.';
+  if(context)levels.forEach((gain,i)=>gain.gain.setTargetAtTime(i===index?1:0,context.currentTime,.009));
+}
+function stopSamples(){
+  for(const c of clips){
+    const audio=c.querySelector('audio');
+    if(!audio.paused)audio.pause();
+    const btn=c.querySelector('button');
+    c.classList.remove('on');btn.setAttribute('aria-pressed','false');
+    btn.setAttribute('aria-label',c.querySelector('strong').textContent+' 듣기');
+    glyph(btn,'play');
+  }
+  audition=null;
+}
+async function engine(){
+  if(!context){
+    context=new AudioContext();
+    master=context.createGain();
+    master.gain.value=Number(vol.value)/100;master.connect(context.destination);
+    loading=Promise.all([0,1].map(i=>{
+      const text=atob($('mix'+i).textContent.trim());
+      const data=new Uint8Array(text.length);
+      for(let k=0;k<text.length;k++)data[k]=text.charCodeAt(k);
+      return context.decodeAudioData(data.buffer);
+    }));
+  }
+  if(context.state==='suspended')await context.resume();
+  buffers=await loading;
+}
+function stopTrack(){
+  ++token;
+  for(const s of sources){s.stop();s.disconnect()}
+  for(const level of levels)level.disconnect();
+  sources=[];levels=[];
+}
+async function sync(){
+  stopTrack();
+  if(v.paused||v.seeking||v.ended||dragging||v.readyState<2)return;
+  const request=token;
+  try{
+    await engine();
+    if(request!==token||v.paused||v.seeking||v.ended||dragging)return;
+    const start=clamp(v.currentTime), at=context.currentTime;
+    if(start>=28)return;
+    origin=at-start;
+    buffers.forEach((b,i)=>{
+      const s=context.createBufferSource(), gain=context.createGain();
+      s.buffer=b;s.connect(gain);gain.connect(master);gain.gain.value=i===active?1:0;
+      s.start(at,start);sources.push(s);levels.push(gain);
+    });
+  }catch(error){say('소리를 열 수 없어요. 최신 Edge나 Chrome에서 이 파일을 다시 열어 보세요.');v.pause()}
+}
+async function start(pos){
+  stopSamples();say('');
+  const request=++frozen;
+  try{
+    if(typeof pos==='number')v.currentTime=clamp(pos);
+    else if(v.ended||v.currentTime>=27.99)v.currentTime=0;
+    await engine();
+    if(frozen!==request)return;
+    await v.play();if(!sources.length)await sync();refresh();
+  }catch(e){if(request===frozen&&e.name!=='AbortError')say('이 브라우저에서 영상을 재생하지 못했어요. Edge나 Chrome으로 열어 보세요.')}
+}
+function pause(){
+  ++frozen;v.pause();stopTrack();refresh();
+}
+function toggle(){if(v.paused)start();else pause()}
+stage.onclick=tr.onclick=toggle;
+v.addEventListener('playing',sync);
+v.addEventListener('seeked',()=>{refresh();if(!v.paused)sync()});
+for(const event of ['pause','ended','seeking','waiting'])v.addEventListener(event,()=>{stopTrack();refresh()});
+v.addEventListener('timeupdate',()=>{
+  refresh();
+  if(!v.paused&&!v.seeking&&sources.length&&Math.abs(context.currentTime-origin-v.currentTime)>.105)sync();
+});
+v.addEventListener('error',()=>say('이 브라우저에서 영상을 열 수 없어요. Edge나 Chrome에서 재생해 보세요.'));
+v.addEventListener('loadedmetadata',refresh);
+chapters.forEach(b=>b.onclick=()=>start(Number(b.dataset.start)));
+styles.forEach(b=>b.onclick=()=>mix(Number(b.dataset.mix)));
+$('mute').onclick=()=>{vol.value=vol.value==='0'?lastVol:0;volume()};
+vol.oninput=volume;
+scrub.oninput=()=>{
+  if(!dragging){
+    dragging=true;continueAfterSeek=!v.paused;pause();stopSamples();
+  }
+  v.currentTime=clamp(Number(scrub.value));refresh();
+};
+function finishSeek(){
+  if(!dragging)return;
+  dragging=false;
+  if(continueAfterSeek&&Number(scrub.value)<28)start(Number(scrub.value));
+  else refresh();
+}
+scrub.onchange=finishSeek;scrub.onpointercancel=finishSeek;
+for(const c of clips){
+  const a=c.querySelector('audio'),button=c.querySelector('button');
+  button.onclick=async()=>{
+    const turningOff=audition===c;
+    pause();stopSamples();say('');if(turningOff)return;
+    audition=c;c.classList.add('on');button.setAttribute('aria-pressed','true');
+    button.setAttribute('aria-label',c.querySelector('strong').textContent+' 멈추기');
+    glyph(button,'pause');
+    try{a.currentTime=0;await a.play()}catch(e){
+      if(audition===c&&e.name!=='AbortError'){stopSamples();say('녹음을 재생할 수 없어요.')}
+    }
+  };
+  a.addEventListener('ended',()=>{if(audition===c)stopSamples()});
+}
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,button,a'))return;
+  if(e.code==='Space'){e.preventDefault();toggle()}
+  if(e.code==='KeyA')mix(0);
+  if(e.code==='KeyB')mix(1);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();stopSamples()}});
+volume();refresh();
+</script>
+</body></html>

@@ -1,0 +1,12 @@
+/build/
+/MaltesePals.exe
+/MaltesePals-*.zip
+/preview/*.mp4
+/.env
+/.env.*
+/.vs/
+/.vscode/
+*.blend[0-9]*
+__pycache__/
+*.pyc
+

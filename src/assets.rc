@@ -1,0 +1,45 @@
+#include <windows.h>
+#pragma code_page(65001)
+101 RCDATA "assets/pups.mesh"
+201 RCDATA "build/201.cso"
+202 RCDATA "build/202.cso"
+203 RCDATA "build/203.cso"
+204 RCDATA "build/204.cso"
+205 RCDATA "build/205.cso"
+
+206 RCDATA "build/206.cso"
+#define PUP_SOUND(id, name, path) id RCDATA path
+#include "sounds.inc"
+#undef PUP_SOUND
+#ifndef ART_ONLY
+1 ICON "assets/app.ico"
+1 24 "src/app.manifest"
+
+LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
+1 VERSIONINFO
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041204b0"
+    BEGIN
+      VALUE "FileDescription", "몰티즈랑 리트리버 - 바탕화면 친구들\0"
+      VALUE "ProductName", "몰티즈랑 리트리버\0"
+      VALUE "InternalName", "MaltesePals\0"
+      VALUE "OriginalFilename", "MaltesePals.exe\0"
+      VALUE "FileVersion", "1.2.0.0\0"
+      VALUE "ProductVersion", "1.2.0.0\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0412, 1200
+  END
+END
+#endif

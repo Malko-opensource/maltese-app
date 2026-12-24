@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.blend binary
+*.ico binary
+*.mesh binary
+*.png binary
+*.wav binary
+*.mp4 binary
+preview/listen.html binary linguist-generated=true
+
